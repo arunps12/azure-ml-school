@@ -9,3 +9,14 @@ data/raw/
 data/processed/
 artifacts/
 mlruns/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+
+# Code quality
+.ruff_cache/
+.mypy_cache/
