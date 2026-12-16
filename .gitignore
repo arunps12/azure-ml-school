@@ -20,3 +20,11 @@ coverage.xml
 # Code quality
 .ruff_cache/
 .mypy_cache/
+
+# Generated model artifacts
+/artifacts/
+
+# Local MLflow outputs (for later integration)
+/mlruns/
+/mlartifacts/
+/mlflow.db

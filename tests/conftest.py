@@ -72,3 +72,50 @@ def sample_csv(
     sample_data.to_csv(path, index=False)
 
     return path
+
+
+@pytest.fixture
+def training_data(
+    sample_data: pd.DataFrame,
+) -> pd.DataFrame:
+    """Return a larger synthetic dataset for training tests."""
+
+    rng = np.random.default_rng(seed=42)
+
+    data = pd.concat(
+        [sample_data.copy() for _ in range(10)],
+        ignore_index=True,
+    )
+
+    numerical_columns = [
+        "culmen_length_mm",
+        "culmen_depth_mm",
+        "flipper_length_mm",
+        "body_mass_g",
+    ]
+
+    for column in numerical_columns:
+        data[column] = data[column].astype(float)
+
+        noise = rng.normal(
+            loc=0,
+            scale=data[column].std() * 0.05,
+            size=len(data),
+        )
+
+        data[column] += noise
+
+    return data
+
+
+@pytest.fixture
+def training_csv(
+    tmp_path: Path,
+    training_data: pd.DataFrame,
+) -> Path:
+    """Create a temporary dataset for training tests."""
+
+    path = tmp_path / "training_penguins.csv"
+    training_data.to_csv(path, index=False)
+
+    return path
