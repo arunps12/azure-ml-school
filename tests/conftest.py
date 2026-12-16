@@ -1,8 +1,10 @@
 from pathlib import Path
 
+import mlflow
 import numpy as np
 import pandas as pd
 import pytest
+from mlflow.tracking import MlflowClient
 
 
 @pytest.fixture
@@ -119,3 +121,76 @@ def training_csv(
     training_data.to_csv(path, index=False)
 
     return path
+
+
+@pytest.fixture
+def mlflow_client(
+    tmp_path,
+    monkeypatch,
+):
+    """Provide an isolated MLflow tracking database."""
+
+    previous_uri = mlflow.get_tracking_uri()
+
+    tracking_uri = f"sqlite:///{tmp_path / 'tracking.db'}"
+
+    experiment_name = "test-penguins"
+
+    # Configure all required environment variables.
+    monkeypatch.setenv(
+        "MLFLOW_TRACKING_URI",
+        tracking_uri,
+    )
+
+    monkeypatch.setenv(
+        "MLFLOW_EXPERIMENT_NAME",
+        experiment_name,
+    )
+
+    monkeypatch.setenv(
+        "APP_ENV",
+        "test",
+    )
+
+    monkeypatch.setenv(
+        "MODEL_NAME",
+        "test-penguins-classifier",
+    )
+
+    monkeypatch.setenv(
+        "MODEL_BACKEND_DATABASE",
+        str(tmp_path / "predictions.db"),
+    )
+
+    # Prevent loading the actual project .env file.
+    monkeypatch.setattr(
+        "azure_ml_school.common.config.load_dotenv",
+        lambda *args, **kwargs: False,
+    )
+
+    # Configure the isolated MLflow tracking database.
+    mlflow.set_tracking_uri(tracking_uri)
+
+    client = MlflowClient(
+        tracking_uri=tracking_uri,
+    )
+
+    client.create_experiment(
+        name=experiment_name,
+        artifact_location=(tmp_path / "mlflow-artifacts").as_uri(),
+    )
+
+    try:
+        yield client
+
+    finally:
+        # Close any remaining active MLflow runs.
+        while mlflow.active_run() is not None:
+            mlflow.end_run()
+
+        # Reset the experiment while still connected
+        # to the temporary tracking database.
+        mlflow.set_experiment(experiment_id="0")
+
+        # Restore the previous tracking URI.
+        mlflow.set_tracking_uri(previous_uri)

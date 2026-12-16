@@ -28,6 +28,9 @@ coverage.xml
 /mlruns/
 /mlartifacts/
 /mlflow.db
+/mlflow.db-journal
+/mlflow.db-wal
+/mlflow.db-shm
 
 # Local production prediction database
 /data/*.db
