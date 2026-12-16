@@ -8,6 +8,8 @@ ENVIRONMENT_VARIABLES = {
     "MLFLOW_EXPERIMENT_NAME": "test-penguins",
     "MODEL_NAME": "test-classifier",
     "MODEL_BACKEND_DATABASE": "data/test.db",
+    "MODEL_MIN_ACCURACY": "0.70",
+    "MODEL_CANDIDATE_ALIAS": "candidate",
 }
 
 
@@ -42,6 +44,8 @@ def test_load_settings(configured_environment):
         mlflow_experiment_name="test-penguins",
         model_name="test-classifier",
         model_backend_database="data/test.db",
+        model_min_accuracy=0.70,
+        model_candidate_alias="candidate",
     )
 
 
@@ -142,3 +146,56 @@ def test_environment_takes_priority(
     settings = load_settings()
 
     assert settings.app_env == "production"
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["-0.1", "1.1", "nan", "inf", "invalid"],
+)
+def test_invalid_minimum_accuracy(
+    configured_environment,
+    monkeypatch,
+    value,
+):
+    monkeypatch.setenv(
+        "MODEL_MIN_ACCURACY",
+        value,
+    )
+
+    with pytest.raises(ValueError):
+        load_settings()
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["0.0", "0.70", "1.0"],
+)
+def test_valid_minimum_accuracy(
+    configured_environment,
+    monkeypatch,
+    value,
+):
+    monkeypatch.setenv(
+        "MODEL_MIN_ACCURACY",
+        value,
+    )
+
+    settings = load_settings()
+
+    assert settings.model_min_accuracy == float(value)
+
+
+def test_empty_candidate_alias(
+    configured_environment,
+    monkeypatch,
+):
+    monkeypatch.setenv(
+        "MODEL_CANDIDATE_ALIAS",
+        "",
+    )
+
+    with pytest.raises(
+        ValueError,
+        match="MODEL_CANDIDATE_ALIAS",
+    ):
+        load_settings()

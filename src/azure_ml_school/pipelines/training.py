@@ -13,7 +13,7 @@ from sklearn.metrics import get_scorer
 from sklearn.model_selection import StratifiedKFold
 from sklearn.pipeline import Pipeline
 
-from azure_ml_school.common.config import load_settings
+from azure_ml_school.common.config import Settings, load_settings
 from azure_ml_school.common.data import (
     load_dataset,
     split_features_target,
@@ -21,6 +21,7 @@ from azure_ml_school.common.data import (
 from azure_ml_school.common.preprocessing import (
     build_features_transformer,
 )
+from azure_ml_school.common.registry import ModelRegistry
 from azure_ml_school.common.tracking import (
     fold_run,
     log_dataset_metadata,
@@ -227,6 +228,8 @@ def _execute_training(
     n_splits: int,
     random_state: int,
     track_mlflow: bool,
+    register_model: bool = False,
+    settings: Settings | None = None,
 ) -> dict[str, float]:
     """Execute the core training workflow."""
 
@@ -248,6 +251,7 @@ def _execute_training(
         random_state=random_state,
     )
 
+    # Log training parameters and dataset metadata.
     if track_mlflow:
         classifier = pipeline.named_steps["classifier"]
 
@@ -270,6 +274,7 @@ def _execute_training(
             data=data,
         )
 
+    # Evaluate the model using cross-validation.
     logger.info(
         "Running %d-fold cross-validation",
         n_splits,
@@ -291,6 +296,7 @@ def _execute_training(
             value,
         )
 
+    # Train the final model on the complete dataset.
     logger.info("Training final model")
 
     model = train_model(
@@ -299,6 +305,7 @@ def _execute_training(
         y=y,
     )
 
+    # Save local model and evaluation artifacts.
     model_path, metrics_path = save_artifacts(
         model=model,
         metrics=metrics,
@@ -315,10 +322,18 @@ def _execute_training(
         metrics_path,
     )
 
+    # Log the trained model and evaluation results to MLflow.
     if track_mlflow:
         # Select representative observations for
         # the MLflow model input example.
-        input_example = X.groupby(y, sort=False).head(1).copy()
+        input_example = (
+            X.groupby(
+                y,
+                sort=False,
+            )
+            .head(1)
+            .copy()
+        )
 
         # Include a missing-value example so the
         # signature can represent optional inputs.
@@ -337,12 +352,57 @@ def _execute_training(
             ignore_index=True,
         )
 
-        log_training_results(
+        model_uri = log_training_results(
             metrics=metrics,
             model_path=model_path,
             metrics_path=metrics_path,
             input_example=input_example,
         )
+
+        # Register the logged model if registration is enabled.
+        if register_model:
+            if settings is None:
+                raise ValueError("Registration requires application settings.")
+
+            registry = ModelRegistry(settings)
+
+            active_run = mlflow.active_run()
+
+            run_id = active_run.info.run_id if active_run is not None else None
+
+            registration = registry.register_model(
+                model_uri=model_uri,
+                metrics=metrics,
+                run_id=run_id,
+            )
+
+            # Record the registration outcome in the training run.
+            mlflow.set_tag(
+                "model_registered",
+                str(registration.registered).lower(),
+            )
+
+            if registration.registered:
+                mlflow.set_tag(
+                    "registered_model_name",
+                    registration.model_name,
+                )
+
+                mlflow.set_tag(
+                    "registered_model_version",
+                    registration.version,
+                )
+
+                mlflow.set_tag(
+                    "registered_model_uri",
+                    registration.model_uri,
+                )
+
+            else:
+                mlflow.set_tag(
+                    "registration_reason",
+                    registration.reason,
+                )
 
     return metrics
 
@@ -354,9 +414,15 @@ def run_training(
     random_state: int = RANDOM_STATE,
     track_mlflow: bool = False,
     run_name: str = "penguins-training",
+    register_model: bool = False,
 ) -> dict[str, float]:
-    """Run training with optional MLflow tracking."""
+    """Run training with optional MLflow tracking and registration."""
 
+    # Model registration requires MLflow experiment tracking.
+    if register_model and not track_mlflow:
+        raise ValueError("Model registration requires MLflow tracking.")
+
+    # Execute local training without MLflow.
     if not track_mlflow:
         return _execute_training(
             dataset_path=dataset_path,
@@ -366,8 +432,10 @@ def run_training(
             track_mlflow=False,
         )
 
+    # Load application settings once.
     settings = load_settings()
 
+    # Execute training inside the parent MLflow run.
     with training_run(
         settings=settings,
         run_name=run_name,
@@ -378,6 +446,8 @@ def run_training(
             n_splits=n_splits,
             random_state=random_state,
             track_mlflow=True,
+            register_model=register_model,
+            settings=settings,
         )
 
 
@@ -385,7 +455,7 @@ def main() -> None:
     """Command-line entry point for model training."""
 
     parser = argparse.ArgumentParser(
-        description=("Train the Penguins classification model.")
+        description="Train the Penguins classification model."
     )
 
     parser.add_argument(
@@ -429,6 +499,12 @@ def main() -> None:
         help="Name of the MLflow training run.",
     )
 
+    parser.add_argument(
+        "--register-model",
+        action="store_true",
+        help="Register the trained model if it passes the quality gate.",
+    )
+
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -443,6 +519,7 @@ def main() -> None:
         random_state=args.random_state,
         track_mlflow=args.track_mlflow,
         run_name=args.run_name,
+        register_model=args.register_model,
     )
 
 

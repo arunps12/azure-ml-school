@@ -209,3 +209,123 @@ def test_tracking_does_not_change_metrics(
     )
 
     assert tracked_training["metrics"] == pytest.approx(untracked_metrics)
+
+
+def test_registration_requires_tracking(
+    training_csv,
+    tmp_path,
+):
+    with pytest.raises(
+        ValueError,
+        match="registration requires MLflow tracking",
+    ):
+        run_training(
+            dataset_path=training_csv,
+            output_dir=tmp_path / "artifacts",
+            track_mlflow=False,
+            register_model=True,
+        )
+
+
+def test_training_without_registration(
+    mlflow_client,
+    training_csv,
+    tmp_path,
+    registry_settings,
+):
+    from azure_ml_school.common.registry import (
+        ModelRegistry,
+    )
+
+    run_training(
+        dataset_path=training_csv,
+        output_dir=tmp_path / "artifacts",
+        n_splits=3,
+        track_mlflow=True,
+        register_model=False,
+    )
+
+    registry = ModelRegistry(registry_settings)
+
+    assert registry.list_versions() == []
+
+
+def test_training_with_registration(
+    registry_settings,
+    registered_training,
+):
+    from azure_ml_school.common.registry import (
+        ModelRegistry,
+    )
+
+    registry = ModelRegistry(registry_settings)
+
+    versions = registry.list_versions()
+
+    assert len(versions) == 1
+
+    assert (
+        registered_training["cv_accuracy_mean"] >= registry_settings.model_min_accuracy
+    )
+
+
+def test_training_registration_quality_gate(
+    mlflow_client,
+    training_csv,
+    tmp_path,
+    monkeypatch,
+):
+    from azure_ml_school.common.config import (
+        load_settings,
+    )
+    from azure_ml_school.common.registry import (
+        ModelRegistry,
+    )
+
+    monkeypatch.setenv(
+        "MODEL_MIN_ACCURACY",
+        "0.99",
+    )
+
+    # Force the quality gate to reject the model.
+    monkeypatch.setattr(
+        ModelRegistry,
+        "passes_quality_gate",
+        lambda self, accuracy: False,
+    )
+
+    run_training(
+        dataset_path=training_csv,
+        output_dir=tmp_path / "artifacts",
+        n_splits=3,
+        track_mlflow=True,
+        register_model=True,
+    )
+
+    registry = ModelRegistry(load_settings())
+
+    assert registry.list_versions() == []
+
+    assert (tmp_path / "artifacts" / "model.joblib").is_file()
+
+    assert (tmp_path / "artifacts" / "metrics.json").is_file()
+
+
+def test_registration_run_tags(
+    mlflow_client,
+    registered_training,
+):
+    experiment = mlflow_client.get_experiment_by_name("test-penguins")
+
+    runs = mlflow_client.search_runs(
+        experiment_ids=[experiment.experiment_id],
+        filter_string="tags.model_registered = 'true'",
+    )
+
+    assert len(runs) == 1
+
+    tags = runs[0].data.tags
+
+    assert tags["registered_model_version"] == "1"
+
+    assert tags["registered_model_name"] == "test-penguins-classifier"

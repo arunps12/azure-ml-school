@@ -128,15 +128,15 @@ def mlflow_client(
     tmp_path,
     monkeypatch,
 ):
-    """Provide an isolated MLflow tracking database."""
+    """Provide an isolated MLflow tracking and registry database."""
 
     previous_uri = mlflow.get_tracking_uri()
+    previous_registry_uri = mlflow.get_registry_uri()
 
     tracking_uri = f"sqlite:///{tmp_path / 'tracking.db'}"
 
     experiment_name = "test-penguins"
 
-    # Configure all required environment variables.
     monkeypatch.setenv(
         "MLFLOW_TRACKING_URI",
         tracking_uri,
@@ -162,17 +162,27 @@ def mlflow_client(
         str(tmp_path / "predictions.db"),
     )
 
-    # Prevent loading the actual project .env file.
+    monkeypatch.setenv(
+        "MODEL_MIN_ACCURACY",
+        "0.70",
+    )
+
+    monkeypatch.setenv(
+        "MODEL_CANDIDATE_ALIAS",
+        "candidate",
+    )
+
     monkeypatch.setattr(
         "azure_ml_school.common.config.load_dotenv",
         lambda *args, **kwargs: False,
     )
 
-    # Configure the isolated MLflow tracking database.
     mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_registry_uri(tracking_uri)
 
     client = MlflowClient(
         tracking_uri=tracking_uri,
+        registry_uri=tracking_uri,
     )
 
     client.create_experiment(
@@ -184,13 +194,42 @@ def mlflow_client(
         yield client
 
     finally:
-        # Close any remaining active MLflow runs.
         while mlflow.active_run() is not None:
             mlflow.end_run()
 
-        # Reset the experiment while still connected
-        # to the temporary tracking database.
-        mlflow.set_experiment(experiment_id="0")
+        try:
+            mlflow.set_experiment(experiment_id="0")
 
-        # Restore the previous tracking URI.
-        mlflow.set_tracking_uri(previous_uri)
+        finally:
+            mlflow.set_tracking_uri(previous_uri)
+            mlflow.set_registry_uri(previous_registry_uri)
+
+
+@pytest.fixture
+def registry_settings(mlflow_client):
+    """Provide isolated registry configuration."""
+
+    from azure_ml_school.common.config import load_settings
+
+    return load_settings()
+
+
+@pytest.fixture
+def registered_training(
+    mlflow_client,
+    training_csv,
+    tmp_path,
+):
+    """Train and register a model for integration tests."""
+
+    from azure_ml_school.pipelines.training import run_training
+
+    return run_training(
+        dataset_path=training_csv,
+        output_dir=tmp_path / "artifacts",
+        n_splits=3,
+        random_state=42,
+        track_mlflow=True,
+        run_name="registry-test-training",
+        register_model=True,
+    )

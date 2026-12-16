@@ -26,6 +26,8 @@ dependencies = [
 azure-ml-school = "azure_ml_school:main"
 azure-ml-train = "azure_ml_school.pipelines.training:main"
 azure-ml-predict = "azure_ml_school.inference.model:main"
+azure-ml-registry = "azure_ml_school.scripts.registry:main"
+azure-ml-predict-registered = "azure_ml_school.inference.registered_model:main"
 
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
@@ -45,7 +47,7 @@ dev = [
 # Pytest configuration
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers --strict-config"
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib"
 
 # Coverage configuration
 [tool.coverage.run]
