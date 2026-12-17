@@ -1,30 +1,34 @@
-.venv/
+# Python cache
 __pycache__/
-.pytest_cache/
-.ruff_cache/
+*.py[cod]
+
+# Virtual environments
+.venv/
+
+# Environment configuration
 .env
-*.pyc
-data/
-data/raw/
-data/processed/
-artifacts/
-mlruns/
+.env.*
+!.env.example
 
 # Testing and coverage
 .pytest_cache/
 .coverage
 .coverage.*
-htmlcov/
 coverage.xml
+htmlcov/
+reports/
 
-# Code quality
+# Code quality tools
 .ruff_cache/
 .mypy_cache/
+
+# Local data
+data/
 
 # Generated model artifacts
 /artifacts/
 
-# Local MLflow outputs (for later integration)
+# MLflow tracking and artifacts
 /mlruns/
 /mlartifacts/
 /mlflow.db
@@ -32,7 +36,8 @@ coverage.xml
 /mlflow.db-wal
 /mlflow.db-shm
 
-# Local production prediction database
+
+# Local prediction databases
 /data/*.db
 /data/*.db-journal
 /data/*.db-wal

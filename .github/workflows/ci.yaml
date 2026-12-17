@@ -1,0 +1,103 @@
+
+name: Continuous Integration
+
+# Run CI when code is pushed or a pull request is opened.
+on:
+  push:
+    branches:
+      - main
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+# CI only needs permission to read the repository.
+permissions:
+  contents: read
+
+# Cancel outdated runs when newer changes are pushed.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-checks:
+    name: Code Quality and Tests
+
+    runs-on: ubuntu-24.04
+
+    timeout-minutes: 20
+
+    env:
+      PYTHONUNBUFFERED: "1"
+      UV_PYTHON: "3.12"
+
+    steps:
+      # Step 1: Download the repository.
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Step 2: Install uv and enable dependency caching.
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.7"
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+
+      # Step 3: Install Python.
+      - name: Set up Python
+        run: uv python install 3.12
+
+      # Step 4: Install the project and development dependencies.
+      - name: Install dependencies
+        run: uv sync --locked --dev
+
+      # Step 5: Display environment information.
+      - name: Verify environment
+        run: |
+          uv --version
+          uv run --locked python --version
+          uv run --locked pytest --version
+          uv run --locked ruff --version
+          uv run --locked mypy --version
+
+      # Step 6: Check Python code quality.
+      - name: Ruff lint check
+        run: uv run --locked ruff check src/ tests/
+
+      # Step 7: Check Python code formatting.
+      - name: Ruff format check
+        run: uv run --locked ruff format --check src/ tests/
+
+      # Step 8: Check Python type annotations.
+      - name: Mypy type check
+        run: uv run --locked mypy src/
+
+      # Step 9: Create a directory for test reports.
+      - name: Create report directory
+        run: mkdir -p reports
+
+      # Step 10: Run all automated tests.
+      - name: Run tests and coverage
+        run: |
+          uv run --locked pytest \
+            --cov=azure_ml_school \
+            --cov-report=term-missing \
+            --cov-report=xml:reports/coverage.xml \
+            --cov-report=html:reports/htmlcov \
+            --junitxml=reports/pytest.xml
+
+      # Step 11: Upload test and coverage reports.
+      - name: Upload test and coverage reports
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-and-coverage-reports
+          path: reports/
+          retention-days: 14
+          if-no-files-found: ignore
