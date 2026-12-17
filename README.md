@@ -1,6 +1,8 @@
 
 # Azure ML School
 
+[![Continuous Integration](https://github.com/arunps12/azure-ml-school/actions/workflows/ci.yaml/badge.svg?branch=main)](https://github.com/arunps12/azure-ml-school/actions/workflows/ci.yaml)
+
 An end-to-end Machine Learning and MLOps learning project using Python, MLflow, Azure Machine Learning, GitHub Actions, and Infrastructure as Code.
 
 The main goal is to develop, test, track, register, deploy, and monitor machine learning models using Azure Machine Learning and modern MLOps practices.
@@ -87,14 +89,14 @@ The project is divided into the following phases.
 
 | Phase | Description | Status |
 |---|---|---|
-| 1 | Project initialization and environment setup | Implemented |
-| 2 | Exploratory data analysis | Implemented |
-| 3 | Data preparation and preprocessing | Implemented |
-| 4 | Model training and evaluation | Implemented |
-| 5 | Model inference and local prediction database | Implemented |
-| 6 | Local MLflow experiment tracking | Implemented |
-| 7 | Local MLflow model registry | Implemented; final verification in progress |
-| 8 | Continuous integration with GitHub Actions | Planned |
+| 1 | Project initialization and environment setup | Completed |
+| 2 | Exploratory data analysis | Completed |
+| 3 | Data loading and preprocessing | Completed |
+| 4 | Model training and evaluation | Completed |
+| 5 | Model inference and local prediction capture | Completed |
+| 6 | MLflow experiment tracking | Completed |
+| 7 | MLflow model registry, versioning and promotion | Completed |
+| 8 | Continuous Integration with GitHub Actions | Completed |
 | 9 | Infrastructure as Code using Bicep | Planned |
 | 10 | Azure ML workspaces and compute resources | Planned |
 | 11 | Azure ML data and environment assets | Planned |
@@ -102,9 +104,10 @@ The project is divided into the following phases.
 | 13 | Azure ML jobs and reusable components | Planned |
 | 14 | Azure ML pipeline orchestration | Planned |
 | 15 | Model deployment and online endpoints | Planned |
-| 16 | Continuous deployment with GitHub Actions | Planned |
-| 17 | Development, staging, and production environments | Planned |
+| 16 | Continuous Deployment with GitHub Actions | Planned |
+| 17 | Development, staging and production environments | Planned |
 | 18 | Model monitoring and continuous training | Planned |
+
 
 ---
 
