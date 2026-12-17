@@ -19,7 +19,7 @@ The project uses penguin species classification to focus on reproducible machine
 The model predicts **Adelie**, **Chinstrap** or **Gentoo** penguin species using six physical and categorical features. The dataset contains 344 observations.
 
 - [Palmer Penguins dataset](https://allisonhorst.github.io/palmerpenguins/)
-- CSV source: [Penguins dataset from ML School](https://github.com/arunps12/ml.school/blob/main/data/penguins.csv)
+- CSV source: [Penguins dataset from ML School](https://github.com/svpino/ml.school/blob/main/data/penguins.csv)
 
 Dataset download and verification instructions are in Phase 1.
 

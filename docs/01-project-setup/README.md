@@ -168,7 +168,7 @@ The expected file is `data/penguins.csv`. The CSV is sourced from ML School.
 ```bash
 mkdir -p data
 curl -fL \
-    https://raw.githubusercontent.com/arunps12/ml.school/main/data/penguins.csv \
+    https://raw.githubusercontent.com/svpino/ml.school/main/data/penguins.csv \
     -o data/penguins.csv
 ```
 
